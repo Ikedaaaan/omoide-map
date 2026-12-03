@@ -856,9 +856,8 @@ function markerEl(s){
 }
 function renderAll(){
   renderPill(); renderScopeSeg(); renderChips(); drawReals(); drawMeets(); updateFoot();
-  clearMarkers();
   const pts = visible().filter(s=>typeof s.lat==="number" && typeof s.lng==="number");
-  pts.forEach(s=>{ markerObjs.push(new maplibregl.Marker({ element: markerEl(s), anchor:"top-left", offset:[-17,-17] }).setLngLat([s.lng, s.lat]).addTo(map)); });
+  placeSpots(pts); schedulePlace();
   if(firstFit && pts.length){ firstFit=false; fitTo(pts); }
 }
 
@@ -1241,6 +1240,8 @@ function footFeatures(){
   return { type:"FeatureCollection", features:f };
 }
 function shiftMonth(m, d){ let [y,mm] = m.split("-").map(Number); mm += d; while(mm<1){ mm+=12; y--; } while(mm>12){ mm-=12; y++; } return `${y}-${String(mm).padStart(2,"0")}`; }
+let mapReady = !!(map.style && map.style._loaded);
+map.on("load", ()=>{ mapReady = true; if(footOn) setFoot(true); });
 function ensureFootLayers(){
   if(!mapReady) return false;
   if(!map.getSource("foot")){
@@ -1831,6 +1832,98 @@ async function openPubDetail(id){
   };
   if(s.hasPhoto) loadPhotoInto(["pubphotos",id], "#pdPhoto"); else { const el = $("#pdPhoto"); if(el) el.style.filter = ""; }
 }
+
+// ---------- 🏠 記録した建物をジャンルの色で囲む ----------
+// 近づいたとき(建物が表示される拡大率)は、記録した場所の建物を色の縁取り+うすい塗りにする。
+// 建物が見つからない記録(公園など)と、引いて見ているときは小さな色の丸。
+const BLD_MIN_ZOOM = 15, BLD_NEAR_M = 20;
+let bldGroups = {}, bldTimer = null, lastPts = [];
+function bldLayerIds(){ try{ return map.getStyle().layers.filter(l=>l["source-layer"]==="building").map(l=>l.id); }catch(_){ return []; } }
+function ringsOf(g){ return !g ? [] : g.type==="Polygon" ? [g.coordinates[0]] : g.type==="MultiPolygon" ? g.coordinates.map(p=>p[0]) : []; }
+function inRing(pt, ring){
+  let c = false;
+  for(let i=0, j=ring.length-1; i<ring.length; j=i++){
+    const [xi,yi] = ring[i], [xj,yj] = ring[j];
+    if(((yi>pt[1]) !== (yj>pt[1])) && (pt[0] < (xj-xi)*(pt[1]-yi)/(yj-yi)+xi)) c = !c;
+  }
+  return c;
+}
+function ringDistM(pt, ring){
+  const kx = 111320*Math.cos(pt[1]*Math.PI/180), ky = 110540; let best = 1e9;
+  for(let i=0;i<ring.length-1;i++){
+    const ax=(ring[i][0]-pt[0])*kx, ay=(ring[i][1]-pt[1])*ky, bx=(ring[i+1][0]-pt[0])*kx, by=(ring[i+1][1]-pt[1])*ky;
+    const dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy; let t = L ? -(ax*dx+ay*dy)/L : 0; t = Math.max(0, Math.min(1, t));
+    best = Math.min(best, Math.hypot(ax+t*dx, ay+t*dy));
+  }
+  return best;
+}
+// 記録の場所を含む建物(なければ20m以内で一番近い建物)
+function findBuilding(s, ids){
+  const p = map.project([s.lng, s.lat]), q = map.project([s.lng, s.lat + BLD_NEAR_M/110540]);
+  const r = Math.max(4, Math.abs(p.y - q.y));
+  let feats = [];
+  try{ feats = map.queryRenderedFeatures([[p.x-r, p.y-r], [p.x+r, p.y+r]], { layers: ids }); }catch(_){ return null; }
+  const pt = [s.lng, s.lat]; let best = null, bd = BLD_NEAR_M;
+  for(const f of feats) for(const ring of ringsOf(f.geometry)){
+    if(ring.length < 4) continue;
+    if(inRing(pt, ring)) return f;
+    const d = ringDistM(pt, ring); if(d < bd){ bd = d; best = f; }
+  }
+  return best;
+}
+function ensureBldLayers(){
+  if(!mapReady || map.getSource("spotbld")) return !!(mapReady && map.getSource("spotbld"));
+  const layers = map.getStyle().layers, firstSym = (layers.find(l=>l.type==="symbol") || {}).id;
+  const font = ((layers.find(l=>l.type==="symbol" && l.layout && l.layout["text-font"]) || {}).layout || {})["text-font"] || ["Noto Sans Regular"];
+  map.addSource("spotbld", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
+  map.addLayer({ id:"spotbld-fill", type:"fill", source:"spotbld", paint:{ "fill-color":["get","color"], "fill-opacity":0.38 } }, firstSym);
+  map.addLayer({ id:"spotbld-line", type:"line", source:"spotbld", layout:{ "line-join":"round" }, paint:{ "line-color":["get","color"], "line-width":4 } }, firstSym);
+  map.addLayer({ id:"spotbld-label", type:"symbol", source:"spotbld", layout:{ "text-field":["get","label"], "text-font": font, "text-size":12, "text-allow-overlap":false },
+    paint:{ "text-color":"#2b211c", "text-halo-color":"#ffffff", "text-halo-width":2 } });
+  map.on("click", "spotbld-fill", e=>{
+    const f = e.features && e.features[0]; if(!f) return;
+    const g = bldGroups[f.properties.key]; if(!g) return;
+    if(g.spots.length === 1) openSpot(g.spots[0]); else openBldList(g.spots);
+  });
+  return true;
+}
+// 同じ建物に記録が複数あるときは一覧
+function openBldList(list){
+  openSheet(`<h2>🏠 この建物の記録(${list.length}件)</h2><div id="bldItems" style="margin-top:8px">${list.map((s,i)=>{ const g = genreOf(s);
+    return `<button class="item" data-i="${i}">${s.thumb?`<img class="thumb" src="${esc(s.thumb)}" alt="">`:`<div class="thumb" style="background:${g.color}22">${g.emoji}</div>`}
+      <div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="m">${g.emoji} ${esc(g.label)} ・ ${SCOPE_NAMES[s.scope]||""}</div></div></button>`; }).join("")}</div>
+    <div class="row"><button class="btn s" id="bldClose">閉じる</button></div>`);
+  $("#bldClose").onclick = closeSheet;
+  $("#bldItems").onclick = e=>{ const b = e.target.closest(".item"); if(b) openSpot(list[+b.dataset.i]); };
+}
+function placeSpots(pts){
+  lastPts = pts;
+  clearMarkers(); bldGroups = {};
+  const ids = (mapReady && map.getZoom() >= BLD_MIN_ZOOM) ? bldLayerIds() : [];
+  for(const s of pts){
+    const f = ids.length ? findBuilding(s, ids) : null;
+    if(f){
+      const key = String(f.id ?? JSON.stringify((ringsOf(f.geometry)[0] || [])[0]));
+      (bldGroups[key] = bldGroups[key] || { key, geom: f.geometry, spots: [] }).spots.push(s);
+      continue;
+    }
+    markerObjs.push(new maplibregl.Marker({ element: markerEl(s), anchor:"top-left", offset:[-17,-17] }).setLngLat([s.lng, s.lat]).addTo(map));
+  }
+  const feats = Object.values(bldGroups).map(g=>{
+    g.spots.sort((a,b)=>(b.updatedAt||b.createdAt||b.at||0) - (a.updatedAt||a.createdAt||a.at||0));
+    const top = g.spots[0];
+    return { type:"Feature", geometry:{ type:g.geom.type, coordinates:g.geom.coordinates },
+      properties:{ key:g.key, color: genreOf(top).color, label: String(top.name||"").slice(0,16) + (g.spots.length > 1 ? ` +${g.spots.length-1}` : "") } };
+  });
+  if(ensureBldLayers()) map.getSource("spotbld").setData({ type:"FeatureCollection", features: feats });
+}
+// 地図を動かしたら、表示中の建物で塗り直す
+function schedulePlace(){
+  clearTimeout(bldTimer);
+  bldTimer = setTimeout(()=>{ if(map.loaded()) placeSpots(lastPts); else map.once("idle", ()=>placeSpots(lastPts)); }, 250);
+}
+map.on("moveend", schedulePlace);
+map.on("load", ()=>{ ensureBldLayers(); schedulePlace(); });
 
 // ---------- 記録フォーム ----------
 function openForm(s, pos, st){
