@@ -1876,19 +1876,26 @@ function findBuilding(s, ids){
   return best;   // 1軒分の形(ポリゴンの座標)
 }
 function ensureBldLayers(){
-  if(!mapReady || map.getSource("spotbld")) return !!(mapReady && map.getSource("spotbld"));
+  if(!mapReady) return false;
+  if(map.getSource("spotbld")) return true;
   const layers = map.getStyle().layers, firstSym = (layers.find(l=>l.type==="symbol") || {}).id;
   const font = ((layers.find(l=>l.type==="symbol" && l.layout && l.layout["text-font"]) || {}).layout || {})["text-font"] || ["Noto Sans Regular"];
+  const label = { "text-color":"#2b211c", "text-halo-color":"#ffffff", "text-halo-width":2 };
   map.addSource("spotbld", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
-  map.addLayer({ id:"spotbld-fill", type:"fill", source:"spotbld", paint:{ "fill-color":["get","color"], "fill-opacity":0.38 } }, firstSym);
-  map.addLayer({ id:"spotbld-line", type:"line", source:"spotbld", layout:{ "line-join":"round" }, paint:{ "line-color":["get","color"], "line-width":4 } }, firstSym);
-  map.addLayer({ id:"spotbld-label", type:"symbol", source:"spotbld", layout:{ "text-field":["get","label"], "text-font": font, "text-size":12, "text-allow-overlap":false },
-    paint:{ "text-color":"#2b211c", "text-halo-color":"#ffffff", "text-halo-width":2 } });
-  map.on("click", "spotbld-fill", e=>{
-    const f = e.features && e.features[0]; if(!f) return;
-    const g = bldGroups[f.properties.key]; if(!g) return;
-    if(g.spots.length === 1) openSpot(g.spots[0]); else openBldList(g.spots);
-  });
+  map.addSource("spotpt", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
+  // 建物の形(近づいたとき)
+  map.addLayer({ id:"spotbld-fill", type:"fill", source:"spotbld", minzoom: BLD_MIN_ZOOM - 0.5, paint:{ "fill-color":["get","color"], "fill-opacity":0.82 } }, firstSym);
+  map.addLayer({ id:"spotbld-line", type:"line", source:"spotbld", minzoom: BLD_MIN_ZOOM - 0.5, layout:{ "line-join":"round" }, paint:{ "line-color":["get","color"], "line-width":2.5 } }, firstSym);
+  // 色の点(引いたとき=すべて、近づいたとき=建物が見つからない記録だけ)
+  map.addLayer({ id:"spotdot-far", type:"circle", source:"spotpt", maxzoom: BLD_MIN_ZOOM - 0.5,
+    paint:{ "circle-color":["get","color"], "circle-opacity":0.9, "circle-radius":["interpolate",["linear"],["zoom"], 5,4, 10,6, 14,9], "circle-stroke-color":["get","color"], "circle-stroke-width":2, "circle-stroke-opacity":0.35 } }, firstSym);
+  map.addLayer({ id:"spotdot-near", type:"circle", source:"spotpt", minzoom: BLD_MIN_ZOOM - 0.5, filter:["!", ["get","bld"]],
+    paint:{ "circle-color":["get","color"], "circle-opacity":0.9, "circle-radius":["interpolate",["linear"],["zoom"], 15,10, 19,22], "circle-stroke-color":["get","color"], "circle-stroke-width":3, "circle-stroke-opacity":0.35 } }, firstSym);
+  map.addLayer({ id:"spotbld-label", type:"symbol", source:"spotbld", minzoom: BLD_MIN_ZOOM - 0.5, layout:{ "text-field":["get","label"], "text-font": font, "text-size":12 }, paint: label });
+  map.addLayer({ id:"spotdot-label", type:"symbol", source:"spotpt", minzoom: BLD_MIN_ZOOM - 0.5, filter:["!", ["get","bld"]], layout:{ "text-field":["get","label"], "text-font": font, "text-size":12, "text-offset":[0,1.6] }, paint: label });
+  const open = keys=>{ const list = keys.map(k=>spotByKey[k]).filter(Boolean); if(list.length===1) openSpot(list[0]); else if(list.length) openBldList(list); };
+  map.on("click", "spotbld-fill", e=>{ const f = e.features && e.features[0]; const g = f && bldGroups[f.properties.key]; if(g) open(g.spots.map(spotKey)); });
+  for(const id of ["spotdot-far","spotdot-near"]) map.on("click", id, e=>{ const f = e.features && e.features[0]; if(f) open([f.properties.k]); });
   return true;
 }
 // 同じ建物に記録が複数あるときは一覧
@@ -1900,18 +1907,22 @@ function openBldList(list){
   $("#bldClose").onclick = closeSheet;
   $("#bldItems").onclick = e=>{ const b = e.target.closest(".item"); if(b) openSpot(list[+b.dataset.i]); };
 }
+const spotKey = s => (s.scope||"group") + ":" + s.id;
+let spotByKey = {}, bldCache = {};   // 一度見つけた建物の形は覚えておく(引いたときも使う)
 function placeSpots(pts){
   lastPts = pts;
-  clearMarkers(); bldGroups = {};
+  clearMarkers(); bldGroups = {}; spotByKey = {};
   const ids = (mapReady && map.getZoom() >= BLD_MIN_ZOOM) ? bldLayerIds() : [];
+  const pf = [];
   for(const s of pts){
-    const part = ids.length ? findBuilding(s, ids) : null;
-    if(part){
-      const r0 = part[0], key = r0.length + ":" + r0[0].map(v=>v.toFixed(6)).join(",");
-      (bldGroups[key] = bldGroups[key] || { key, geom: { type:"Polygon", coordinates: part }, spots: [] }).spots.push(s);
-      continue;
-    }
-    markerObjs.push(new maplibregl.Marker({ element: markerEl(s), anchor:"top-left", offset:[-17,-17] }).setLngLat([s.lng, s.lat]).addTo(map));
+    const k = spotKey(s); spotByKey[k] = s;
+    let part = ids.length ? findBuilding(s, ids) : null;
+    if(part) bldCache[k] = part; else part = bldCache[k] || null;
+    const g = genreOf(s);
+    pf.push({ type:"Feature", geometry:{ type:"Point", coordinates:[s.lng, s.lat] }, properties:{ k, color:g.color, bld: !!part, label:String(s.name||"").slice(0,16) } });
+    if(!part) continue;
+    const r0 = part[0], key = r0.length + ":" + r0[0].map(v=>v.toFixed(6)).join(",");
+    (bldGroups[key] = bldGroups[key] || { key, geom: { type:"Polygon", coordinates: part }, spots: [] }).spots.push(s);
   }
   const feats = Object.values(bldGroups).map(g=>{
     g.spots.sort((a,b)=>(b.updatedAt||b.createdAt||b.at||0) - (a.updatedAt||a.createdAt||a.at||0));
@@ -1919,7 +1930,10 @@ function placeSpots(pts){
     return { type:"Feature", geometry:{ type:g.geom.type, coordinates:g.geom.coordinates },
       properties:{ key:g.key, color: genreOf(top).color, label: String(top.name||"").slice(0,16) + (g.spots.length > 1 ? ` +${g.spots.length-1}` : "") } };
   });
-  if(ensureBldLayers()) map.getSource("spotbld").setData({ type:"FeatureCollection", features: feats });
+  if(ensureBldLayers()){
+    map.getSource("spotbld").setData({ type:"FeatureCollection", features: feats });
+    map.getSource("spotpt").setData({ type:"FeatureCollection", features: pf });
+  }
 }
 // 地図を動かしたら、表示中の建物で塗り直す
 function schedulePlace(){
