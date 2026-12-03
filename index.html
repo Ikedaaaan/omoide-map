@@ -30,6 +30,7 @@
   .chip{flex:none;padding:6px 11px;border-radius:999px;border:none;background:rgba(255,255,255,.95);font-size:13px;font-weight:700;
     box-shadow:0 2px 8px rgba(0,0,0,.1);color:var(--ink)}
   .chip.on{background:var(--ink);color:#fff}
+  .chip .cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:1px;border:1px solid rgba(0,0,0,.1)}
 
   /* 右側ボタン */
   .side{position:fixed;right:12px;top:calc(var(--st) + 110px);z-index:500;display:flex;flex-direction:column;gap:10px}
@@ -51,6 +52,20 @@
   .mk-label{position:absolute;top:56px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:800;color:var(--ink);
     text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;max-width:140px;overflow:hidden;text-overflow:ellipsis}
   .far .mk-label{display:none}
+  /* 🎨 ジャンルの色の丸 */
+  .dot{position:relative;width:34px;height:34px;cursor:pointer}
+  .dot-in{width:34px;height:34px;border-radius:50%;background:var(--c);border:3px solid #fff;box-sizing:border-box;box-shadow:0 2px 8px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
+  .dot .mk-label{top:36px}
+  .scopeseg{pointer-events:auto;display:flex;gap:2px;background:rgba(255,255,255,.95);border-radius:999px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .scopeseg button{border:none;background:transparent;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;font-family:inherit;color:var(--ink)}
+  .scopeseg button.on{background:var(--ink);color:#fff}
+  .seg3{display:flex;gap:6px;margin:4px 0}
+  .seg3 button{flex:1;padding:9px 4px;border-radius:12px;border:2px solid #e8ddd2;background:#fff;color:var(--ink);font-weight:800;font-family:inherit;font-size:13px}
+  .seg3 button.on{border-color:var(--accent);background:#fff1ec}
+  .scopetag{display:inline-block;margin-top:10px;font-size:12px;font-weight:800;background:#f3ebe2;border-radius:999px;padding:4px 10px}
+  .swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .swatches button{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #ddd}
+  .swatches button.on{box-shadow:0 0 0 3px var(--ink)}
   /* 現在地(whoo風：角丸アイコンの吹き出し＋向きの扇形) */
   .mepin-in{position:relative;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35));transform-origin:50% 100%;animation:mepop .35s ease-out}
   .mepic{width:72px;height:72px;border-radius:24px;border:4px solid #2f7bff;background:#fff;overflow:hidden;box-sizing:border-box}
@@ -197,7 +212,7 @@
   .rh-cell .lt{position:absolute;right:6px;bottom:6px;font-size:12px}
   .rh-note{text-align:center;color:#aaa;font-size:13px;margin:18px 0}
   .rtabs{display:flex;gap:6px;margin:4px 0 12px}
-  .rtabs button{flex:1;border:none;border-radius:12px;padding:10px;font-weight:800;font-family:inherit;background:#f3ebe2;color:var(--ink)}
+  .rtabs button{flex:1;border:none;border-radius:12px;padding:10px 4px;font-size:14px;white-space:nowrap;font-weight:800;font-family:inherit;background:#f3ebe2;color:var(--ink)}
   .rtabs button.on{background:#111;color:#fff}
   .rday{font-weight:800;margin:14px 0 6px}
   .rgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -285,6 +300,7 @@
 
 <div class="top" id="topUI" style="display:none">
   <button class="pill" id="pill">👣 AshiArt</button>
+  <div class="scopeseg" id="scopeSeg"></div>
   <div class="chips" id="chips"></div>
 </div>
 <div class="side" id="sideUI" style="display:none">
@@ -345,18 +361,18 @@ import { getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collec
 
 // ---------- 定数・小道具 ----------
 const BASE_GENRES = [
-  {k:"cafe",label:"カフェ",emoji:"☕",color:"#b07a45"},
-  {k:"ramen",label:"ラーメン",emoji:"🍜",color:"#e8553a"},
-  {k:"meal",label:"ごはん",emoji:"🍚",color:"#2bb673"},
-  {k:"sweets",label:"スイーツ",emoji:"🍰",color:"#ff7eb6"},
-  {k:"izakaya",label:"居酒屋",emoji:"🍺",color:"#f2a516"},
-  {k:"play",label:"あそび",emoji:"🎳",color:"#5b7cfa"},
-  {k:"other",label:"その他",emoji:"📌",color:"#8a7d72"},
+  {k:"cafe",label:"カフェ",emoji:"☕",color:"#8b5a2b"},
+  {k:"ramen",label:"ラーメン",emoji:"🍜",color:"#f97316"},
+  {k:"meal",label:"ごはん",emoji:"🍚",color:"#facc15"},
+  {k:"sweets",label:"スイーツ",emoji:"🍰",color:"#ec4899"},
+  {k:"izakaya",label:"居酒屋",emoji:"🍺",color:"#a855f7"},
+  {k:"play",label:"あそび",emoji:"🎳",color:"#3b82f6"},
+  {k:"other",label:"その他",emoji:"📌",color:"#6b7280"},
 ];
 // グループで追加したジャンル(旅行など)を後ろにつなげて使う
 let GENRES = [...BASE_GENRES], customGenres = [];
 const G = Object.fromEntries(GENRES.map(g=>[g.k,g]));
-const GENRE_COLORS = ["#0ea5e9","#14b8a6","#a855f7","#f43f5e","#84cc16","#f97316","#6366f1","#d946ef"];
+const GENRE_COLORS = ["#ef4444","#22c55e","#14b8a6","#0ea5e9","#6366f1","#d946ef","#84cc16","#f59e0b","#64748b","#be123c"];
 const cleanEmoji = e => (String(e||"").replace(/[<>&"'`\\]/g,"").slice(0,8) || "🏷️");
 function applyGenres(){
   GENRES = [...BASE_GENRES, ...customGenres];
@@ -366,7 +382,7 @@ function applyGenres(){
 // ジャンルのボタン一覧(最後に「＋ 新しいジャンル」)
 function genreChipsHTML(id, sel){
   return `<div class="genres" id="${id}">${GENRES.map(x=>`<button type="button" data-k="${esc(x.k)}" class="${x.k===sel?"on":""}">${esc(x.emoji)} ${esc(x.label)}</button>`).join("")}<button type="button" data-add="1" style="border-style:dashed">＋ 新しいジャンル</button></div>
-    <div id="${id}New" style="display:none;margin-top:8px"><div style="display:flex;gap:6px"><input type="text" id="${id}E" maxlength="4" placeholder="✈️" style="width:64px;text-align:center"><input type="text" id="${id}L" maxlength="12" placeholder="例：旅行" style="flex:1"><button type="button" class="btn p" id="${id}Ok" style="padding:8px 14px">追加</button></div><div class="hint">絵文字1つと名前(12文字まで)。グループのみんなが使えます。</div></div>`;
+    <div id="${id}New" style="display:none;margin-top:8px"><div style="display:flex;gap:6px"><input type="text" id="${id}E" maxlength="4" placeholder="✈️" style="width:64px;text-align:center"><input type="text" id="${id}L" maxlength="12" placeholder="例：旅行" style="flex:1"><button type="button" class="btn p" id="${id}Ok" style="padding:8px 14px">追加</button></div><div class="swatches" id="${id}C">${GENRE_COLORS.map((c,i)=>`<button type="button" data-c="${c}" class="${i===0?"on":""}" style="background:${c}" aria-label="色"></button>`).join("")}</div><div class="hint">絵文字1つ・名前(12文字まで)・地図の色。グループのみんなが使えます。</div></div>`;
 }
 function bindGenreChips(id, onPick){
   const box = $("#"+id);
@@ -375,13 +391,15 @@ function bindGenreChips(id, onPick){
     if(b.dataset.add){ const n=$("#"+id+"New"); n.style.display = n.style.display==="none" ? "block" : "none"; if(n.style.display==="block") $("#"+id+"L").focus(); return; }
     onPick(b.dataset.k); [...box.children].forEach(x=>x.classList.toggle("on", x===b));
   };
+  let newColor = GENRE_COLORS[0];
+  $("#"+id+"C").onclick = e=>{ const b = e.target.closest("button[data-c]"); if(!b) return; newColor = b.dataset.c; [...$("#"+id+"C").children].forEach(x=>x.classList.toggle("on", x===b)); };
   $("#"+id+"Ok").onclick = async ()=>{
     const label = $("#"+id+"L").value.trim(), emoji = cleanEmoji($("#"+id+"E").value.trim());
     if(!label){ toast("ジャンルの名前を入れてね"); return; }
     const dup = GENRES.find(g=>g.label===label); if(dup){ toast("同じ名前のジャンルがあります"); return; }
     try{
-      const ref = await addDoc(collection(db,"groups",gid,"genres"), { label, emoji, createdBy: me.uid, at: Date.now() });
-      const g = { k:"c_"+ref.id, label, emoji, color: GENRE_COLORS[customGenres.length % GENRE_COLORS.length], createdBy: me.uid };
+      const ref = await addDoc(collection(db,"groups",gid,"genres"), { label, emoji, color: newColor, createdBy: me.uid, at: Date.now() });
+      const g = { k:"c_"+ref.id, label, emoji, color: newColor, createdBy: me.uid };
       if(!G[g.k]){ customGenres.push(g); applyGenres(); }
       const bt = document.createElement("button"); bt.type="button"; bt.dataset.k=g.k; bt.textContent=`${emoji} ${label}`;
       box.insertBefore(bt, box.lastElementChild);
@@ -595,8 +613,8 @@ if(!configured){
   getRedirectResult(auth).catch(e=>toast(errMsg(e)));
   onAuthStateChanged(auth, u=>{
     me = u;
-    if(!u){ stopListening(); stopMyGroups(); stopDaily(); setMainUI(false); showLogin(); return; }
-    listenMyGroups(); listenDaily();
+    if(!u){ stopListening(); stopMyGroups(); stopDaily(); stopMine(); setMainUI(false); showLogin(); return; }
+    listenMyGroups(); listenDaily(); listenMine();
     const saved = LS.get("omoide.gid");
     if(saved){ enterGroup(saved).catch(()=>{ LS.del("omoide.gid"); showGroupScreen(); }); }
     else showGroupScreen();
@@ -797,7 +815,7 @@ function startListening(){
   }, e=>{}));
   unsubs.push(onSnapshot(collection(db,"groups",gid,"genres"), snap=>{
     customGenres = snap.docs.map(d=>({ id:d.id, ...d.data() })).sort((a,b)=>a.at-b.at)
-      .map((x,i)=>({ k:"c_"+x.id, label:String(x.label||"").slice(0,12), emoji:cleanEmoji(x.emoji), color: GENRE_COLORS[i % GENRE_COLORS.length], createdBy:x.createdBy }));
+      .map((x,i)=>({ k:"c_"+x.id, label:String(x.label||"").slice(0,12), emoji:cleanEmoji(x.emoji), color: validColor(x.color) || GENRE_COLORS[i % GENRE_COLORS.length], createdBy:x.createdBy }));
     applyGenres(); renderAll();
   }, e=>{}));
   unsubs.push(onSnapshot(collection(db,"groups",gid,"trail"), snap=>{
@@ -815,6 +833,7 @@ function startListening(){
   unsubs.push(onSnapshot(collection(db,"groups",gid,"meets"), snap=>{
     meets = {}; snap.docs.forEach(d=>meets[d.id]={ id:d.id, ...d.data() });
     drawMeets(); updateFoot();
+    if($("#rhist").classList.contains("show") && histMode==="meet"){ const b=$("#rhBody"), y=b.scrollTop; renderRealHistory(); b.scrollTop=y; }
   }, e=>{}));
   let realsFirst = true;
   unsubs.push(onSnapshot(collection(db,"groups",gid,"reals"), snap=>{
@@ -832,32 +851,32 @@ function startListening(){
 }
 
 // ---------- 描画 ----------
-const visible = () => spots.filter(s => filter==="all" || (s.genre||"other")===filter);
+const visible = () => shownSpots().filter(s => filter==="all" || (s.genre||"other")===filter);
 const who = id => (members[id] && (members[id].nick || members[id].name)) || "だれか";
 function renderPill(){
   $("#pill").innerHTML = `🗺️ ${spots.length}ヶ所の記録<small>${esc(gname)}・${Object.keys(members).length}人</small>`;
 }
 function renderChips(){
-  const cnt={}; spots.forEach(s=>cnt[s.genre||"other"]=(cnt[s.genre||"other"]||0)+1);
-  const items=[{k:"all",label:"すべて",emoji:"✨"}].concat(GENRES.filter(g=>cnt[g.k]));
+  const cnt={}, extra={}; shownSpots().forEach(s=>{ const k=s.genre||"other"; cnt[k]=(cnt[k]||0)+1; if(!G[k]) extra[k]=genreOf(s); });
+  const items=[{k:"all",label:"すべて",emoji:"✨"}].concat(GENRES.filter(g=>cnt[g.k]), Object.values(extra));
   if(Object.keys(reals).length) items.push({k:"real",label:"足あとタイム",emoji:"👣"});
-  $("#chips").innerHTML = items.length>2 || filter!=="all" ? items.map(g=>`<button class="chip ${filter===g.k?"on":""}" data-k="${g.k}">${g.emoji} ${esc(g.label)}</button>`).join("") : "";
+  $("#chips").innerHTML = items.length>2 || filter!=="all" ? items.map(g=>`<button class="chip ${filter===g.k?"on":""}" data-k="${esc(g.k)}">${g.color?`<i class="cdot" style="background:${g.color}"></i>`:""}${g.emoji} ${esc(g.label)}</button>`).join("") : "";
 }
 $("#pill").onclick = ()=>openGroupSheet();
 $("#chips").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(!b) return; filter=b.dataset.k; renderAll(); });
+// 記録はジャンルの色の丸で表示。タップすると写真と詳細が出る
 function markerEl(s){
-  const g = G[s.genre]||G.other;
-  const inner = s.thumb ? `<img src="${esc(s.thumb)}" alt="">` : g.emoji;
+  const g = genreOf(s);
   const el = document.createElement("div");  // MapLibreが位置を管理する外側の箱
-  el.innerHTML = `<div class="mk" style="--c:${g.color}"><div class="mk-tail"></div><div class="mk-in">${inner}</div>${s.thumb?`<div class="mk-badge">${g.emoji}</div>`:""}${members[s.createdBy]?`<div class="mk-who">${avatarHTML(members[s.createdBy],22)}</div>`:""}<div class="mk-label">${esc(s.name)}</div></div>`;
-  el.addEventListener("click", e=>{ e.stopPropagation(); openDetail(s.id); });
+  el.innerHTML = `<div class="dot" style="--c:${g.color}"><div class="dot-in">${esc(g.emoji)}</div><div class="mk-label">${esc(s.name)}</div></div>`;
+  el.addEventListener("click", e=>{ e.stopPropagation(); openSpot(s); });
   return el;
 }
 function renderAll(){
-  renderPill(); renderChips(); drawReals(); drawLetters(); drawMeets(); updateFoot();
+  renderPill(); renderScopeSeg(); renderChips(); drawReals(); drawLetters(); drawMeets(); updateFoot();
   clearMarkers();
   const pts = visible().filter(s=>typeof s.lat==="number" && typeof s.lng==="number");
-  pts.forEach(s=>{ markerObjs.push(new maplibregl.Marker({ element: markerEl(s), anchor:"top-left", offset:[-26,-52] }).setLngLat([s.lng, s.lat]).addTo(map)); });
+  pts.forEach(s=>{ markerObjs.push(new maplibregl.Marker({ element: markerEl(s), anchor:"top-left", offset:[-17,-17] }).setLngLat([s.lng, s.lat]).addTo(map)); });
   if(firstFit && pts.length){ firstFit=false; fitTo(pts); }
 }
 
@@ -868,14 +887,14 @@ $("#bList").onclick = ()=>{
     const q = $("#q").value.trim().toLowerCase();
     const arr = visible().filter(s=>!q || (s.name||"").toLowerCase().includes(q) || (s.note||"").toLowerCase().includes(q))
       .sort((a,b)=>String(b.visited||"").localeCompare(String(a.visited||"")) || (b.createdAt||0)-(a.createdAt||0));
-    $("#items").innerHTML = arr.length ? arr.map(s=>{ const g=G[s.genre]||G.other;
-      return `<button class="item" data-id="${esc(s.id)}">${s.thumb?`<img class="thumb" src="${esc(s.thumb)}" alt="">`:`<div class="thumb" style="background:${g.color}22">${g.emoji}</div>`}
+    $("#items").innerHTML = arr.length ? arr.map(s=>{ const g=genreOf(s);
+      return `<button class="item" data-id="${esc(s.id)}" data-sc="${esc(s.scope)}">${s.thumb?`<img class="thumb" src="${esc(s.thumb)}" alt="">`:`<div class="thumb" style="background:${g.color}22">${g.emoji}</div>`}
         <div style="min-width:0"><div class="t">${esc(s.name)}</div><div class="m"><span class="stars">${starStr(s.rating)}</span> ・ ${g.emoji} ${esc(g.label)}</div>
-        <div class="m">${esc(s.visited||"")} ・ ${esc(who(s.createdBy))}</div></div></button>`; }).join("")
-      : `<p class="hint" style="text-align:center;margin:30px 0">${spots.length?"該当する記録がありません":"まだ記録がありません。下の＋から追加しよう"}</p>`;
+        <div class="m">${SCOPE_NAMES[s.scope]||""}${s.scope==="group"?` ・ ${esc(who(s.createdBy))}`:""}${s.visited&&s.scope!=="pub"?` ・ ${esc(s.visited)}`:""}</div></div></button>`; }).join("")
+      : `<p class="hint" style="text-align:center;margin:30px 0">${shownSpots().length?"該当する記録がありません":"まだ記録がありません。下の＋から追加しよう"}</p>`;
   };
   $("#q").addEventListener("input", draw);
-  $("#items").addEventListener("click", e=>{ const b=e.target.closest(".item"); if(!b) return; const s=spots.find(x=>x.id===b.dataset.id); closeSheet(); if(s){ setView([s.lat,s.lng], Math.max(map.getZoom(),16)); openDetail(s.id); } });
+  $("#items").addEventListener("click", e=>{ const b=e.target.closest(".item"); if(!b) return; const s=visible().find(x=>x.id===b.dataset.id && x.scope===b.dataset.sc); closeSheet(); if(s){ setView([s.lat,s.lng], Math.max(map.getZoom(),16)); openSpot(s); } });
   draw();
 };
 
@@ -885,7 +904,8 @@ async function openDetail(id){
   const g = G[s.genre]||G.other;
   const mine = me && s.createdBy===me.uid;
   openSheet(`${s.thumb? `<img class="photo" id="dPhoto" src="${esc(s.thumb)}" alt="" style="filter:blur(6px)">`:""}
-    <h2 style="margin-top:12px">${g.emoji} ${esc(s.name)}</h2>
+    <div class="scopetag">👥 グループ${s.pub?" ・ 🌏 パブリックにも公開中":""}</div>
+    <h2 style="margin-top:6px">${g.emoji} ${esc(s.name)}</h2>
     <div class="meta"><span class="stars" style="font-size:19px">${starStr(s.rating)}</span> また行きたい度<br>${esc(g.label)} ・ ${esc(s.visited||"日付なし")} ・ 記録：<a href="#" id="dWho" style="color:inherit;font-weight:800">${avatarHTML(members[s.createdBy],20)} ${esc(who(s.createdBy))}</a></div>
     ${s.note?`<div class="note">${esc(s.note)}</div>`:""}
     <div class="al-h">📚 アルバム <span class="hint" style="margin:0" id="dAlbumN"></span></div>
@@ -908,6 +928,7 @@ function confirmDelete(s){
   $("#cYes").onclick=async()=>{
     $("#cYes").disabled=true;
     try{
+      if(s.pub){ try{ await unpublish(s.pub); }catch(_){} }
       if(s.hasPhoto) await deleteDoc(doc(db,"groups",gid,"photos",s.id));
       await deleteDoc(doc(db,"groups",gid,"spots",s.id));
       closeSheet(); toast("削除しました");
@@ -1379,7 +1400,7 @@ async function showLetterBody(id, head, openersHTML){
 
 // ---------- 👥 合流ショット(友達と近くにいるときに一緒に1枚) ----------
 const MEET_M = 100, MEET_FRESH = 10*60*1000;
-let meets = {}, meetMarkers = [], meetNearby = [], meetShowing = [];
+let meets = {}, meetMarkers = [], meetNearby = [], meetShowing = [], meetFocus = null;
 // 今日その人と一緒に合流ショットを撮ったか(同じ人とは1日1回まで)
 function shotToday(u){
   const today = jstDate();
@@ -1452,8 +1473,10 @@ function openMeetCapture(pre){
 function drawMeets(){
   meetMarkers.forEach(m=>m.remove()); meetMarkers = [];
   if(!me || filter!=="all") return;
+  const today = jstDate();
   for(const M of Object.values(meets)){
     if(typeof M.lat!=="number" || typeof M.lng!=="number") continue;
+    if(jstDate(M.at)!==today && M.id!==meetFocus) continue;   // 地図には今日の分だけ(過去の分は「合流ショット」の一覧に残る)
     const n = 1 + (M.with||[]).length;
     const el = document.createElement("div");
     el.innerHTML = `<div class="mpin"><div class="mpic">${M.thumb?`<img src="${esc(M.thumb)}" alt="">`:""}</div><div class="mbdg">👥${n}</div><div class="plabel"><b>${n}人で</b><span>${mdText(jstDate(M.at))}</span></div></div>`;
@@ -1461,7 +1484,7 @@ function drawMeets(){
     meetMarkers.push(new maplibregl.Marker({ element: el, anchor:"center" }).setLngLat([M.lng, M.lat]).addTo(map));
   }
 }
-async function openMeet(id){
+async function openMeet(id, fromHist){
   const M = meets[id]; if(!M) return;
   const people = [M.uid, ...(M.with||[])];
   const mine = M.uid===me.uid;
@@ -1469,11 +1492,13 @@ async function openMeet(id){
     <p class="hint">${mdText(jstDate(M.at))} ${hhmm(M.at)}</p>
     <div class="genres" style="margin-bottom:8px">${people.map(u=>`<span class="chip on" style="pointer-events:none">${avatarHTML(members[u],20)} ${esc(who(u))}</span>`).join("")}</div>
     <img class="photo" id="mImg" src="${esc(M.thumb||"")}" alt="" style="filter:blur(4px)">
-    <div class="row">${mine?`<button class="btn d" id="mDel">🗑️ 削除</button>`:""}<button class="btn s" id="mClose">閉じる</button></div>`);
+    <a class="gm" href="#" id="mMap">🗺️ 地図で見る</a>
+    <div class="row">${mine?`<button class="btn d" id="mDel">🗑️ 削除</button>`:""}<button class="btn s" id="mClose">${fromHist?"‹ 一覧へ戻る":"閉じる"}</button></div>`);
   $("#mClose").onclick = closeSheet;
+  $("#mMap").onclick = e=>{ e.preventDefault(); closeSheet(); closeRealHistory(); closeArt(); meetFocus = id; if(filter!=="all"){ filter="all"; renderAll(); } else drawMeets(); setView([M.lat, M.lng], Math.max(map.getZoom(),16)); };
   if(mine) $("#mDel").onclick = ()=>{
     openSheet(`<h2>この合流ショットを削除しますか？</h2><p class="hint">元に戻せません。</p><div class="row"><button class="btn s" id="mdNo">やめる</button><button class="btn d" id="mdYes">削除する</button></div>`);
-    $("#mdNo").onclick = ()=>openMeet(id);
+    $("#mdNo").onclick = ()=>openMeet(id, fromHist);
     $("#mdYes").onclick = async ()=>{ try{ await deleteDoc(doc(db,"groups",gid,"meetimg",id)); await deleteDoc(doc(db,"groups",gid,"meets",id)); closeSheet(); toast("削除しました"); }catch(e){ toast(errMsg(e)); } };
   };
   try{ const s = await getDoc(doc(db,"groups",gid,"meetimg",id)); const el=$("#mImg"); if(el && s.exists()) el.src = s.data().data; }catch(_){}
@@ -1778,12 +1803,154 @@ function ifRenderRes(){
   };
 }
 
+// ---------- 🎨 公開範囲(個人・グループ・パブリック) ----------
+// 個人:users/{uid}/myspots(本人だけ) / グループ:groups/{g}/spots / パブリック:pubspots(ログインしていれば誰でも読める)
+let mySpots = [], pubSpots = [], pubReports = [], unsubMine = [];
+const scopeView = () => LS.get("omoide.scope") || "all";
+const SCOPE_NAMES = { me:"👤 個人", group:"👥 グループ", pub:"🌏 パブリック" };
+function listenMine(){
+  stopMine();
+  unsubMine.push(onSnapshot(collection(db,"users",me.uid,"myspots"), snap=>{
+    mySpots = snap.docs.map(d=>({ id:d.id, ...d.data(), scope:"me" })); renderAll();
+  }, e=>{}));
+  unsubMine.push(onSnapshot(collection(db,"pubspots"), snap=>{
+    pubSpots = snap.docs.map(d=>({ id:d.id, ...d.data(), scope:"pub" })); renderAll();
+  }, e=>{}));
+  unsubMine.push(onSnapshot(collection(db,"pubreports"), snap=>{
+    pubReports = snap.docs.map(d=>d.data()); renderAll();
+  }, e=>{}));
+}
+function stopMine(){ unsubMine.forEach(f=>{ try{f()}catch(_){} }); unsubMine = []; mySpots = []; pubSpots = []; pubReports = []; }
+// 通報:自分が通報したもの、または3人以上に通報されたものは見せない
+function pubHidden(p){
+  if(me && p.uid===me.uid) return false;
+  const rs = pubReports.filter(r=>r.spot===p.id);
+  return rs.length >= 3 || rs.some(r=>me && r.uid===me.uid);
+}
+// 地図・一覧に出す記録(公開範囲の切り替え+ジャンル)
+function shownSpots(){
+  const v = scopeView(), out = [];
+  if(v==="all" || v==="group") spots.forEach(s=>out.push({ ...s, scope:"group" }));
+  if(v==="all" || v==="me") mySpots.forEach(s=>out.push(s));
+  if(v==="all" || v==="pub"){
+    const linked = new Set(spots.map(s=>s.pub).filter(Boolean));
+    pubSpots.forEach(p=>{ if(pubHidden(p)) return; if(v==="all" && linked.has(p.id)) return; out.push(p); });
+  }
+  return out;
+}
+const genreOf = s => G[s.genre] || (s.gi ? { k:s.genre, label:String(s.gi.l||"").slice(0,12), emoji:cleanEmoji(s.gi.e), color:validColor(s.gi.c) || "#6b7280" } : G.other);
+const genreSnap = k => { const g = G[k] || G.other; return { l:g.label, e:g.emoji, c:g.color }; };
+function validColor(c){ return /^#[0-9a-f]{6}$/i.test(String(c||"")) ? c : ""; }
+function renderScopeSeg(){
+  const el = $("#scopeSeg"); if(!el) return;
+  el.innerHTML = [["all","すべて"],["me","個人"],["group","グループ"],["pub","パブリック"]].map(([v,l])=>`<button data-v="${v}" class="${scopeView()===v?"on":""}">${l}</button>`).join("");
+}
+$("#scopeSeg").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; LS.set("omoide.scope", b.dataset.v); filter = "all"; renderAll(); });
+function openSpot(s){
+  if(s.scope==="me") return openMyDetail(s.id);
+  if(s.scope==="pub") return openPubDetail(s.id);
+  return openDetail(s.id);
+}
+// 公開前の確認(顔が写っていたら知らせる)
+async function faceCount(dataUrl){
+  try{
+    const fa = await Promise.race([loadFaceApi(), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")), 20000))]);
+    const img = await new Promise((res,rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = rej; i.src = dataUrl; });
+    const det = await fa.detectAllFaces(img, new fa.SsdMobilenetv1Options({ minConfidence: 0.5 }));
+    return det.length;
+  }catch(_){ return -1; }
+}
+function confirmPublish(name, photoData){
+  return new Promise(resolve=>{
+    openSheet(`<h2>🌏 パブリックに公開しますか？</h2>
+      <p>「${esc(name)}」を、AshiArtを使っている<b>全員</b>が見られるようになります。</p>
+      <ul class="hint" style="padding-left:18px;margin:8px 0"><li>出すのは、場所・ジャンル・写真・ひとことメモ・また行きたい度です</li><li>あなたの名前は表示されません</li><li>家の近くや、友達の顔が写った写真は公開しないでね</li></ul>
+      <div class="hint" id="pcFace">${photoData ? "写真に顔が写っていないかチェック中…" : ""}</div>
+      <div class="row"><button class="btn s" id="pcNo">公開しない</button><button class="btn p" id="pcYes">公開する</button></div>`);
+    $("#pcNo").onclick = ()=>resolve(false);
+    $("#pcYes").onclick = ()=>resolve(true);
+    if(photoData) faceCount(photoData).then(n=>{ const el = $("#pcFace"); if(!el) return;
+      el.innerHTML = n > 0 ? `⚠️ <b>写真に顔が写っています(${n}人)。</b>写っている人に確認してから公開してね。` : n === 0 ? "✓ 写真に顔は見つかりませんでした" : ""; });
+  });
+}
+function pubBody(src){
+  const b = { uid: me.uid, name: src.name, genre: src.genre || "other", gi: src.gi || genreSnap(src.genre), rating: src.rating || 3,
+    note: String(src.note || "").slice(0, 500), lat: src.lat, lng: src.lng, thumb: src.thumb || "", hasPhoto: !!src.hasPhoto, at: Date.now() };
+  return b;
+}
+// グループの記録をパブリックにも出す(確認つき)。出したらidを返す
+async function publishFromGroup(spotId, body, photoData){
+  const ok = await confirmPublish(body.name, photoData);
+  if(!ok) return "";
+  const ref = await addDoc(collection(db,"pubspots"), pubBody(body));
+  if(photoData) await setDoc(doc(db,"pubphotos",ref.id), { data: photoData });
+  await updateDoc(doc(db,"groups",gid,"spots",spotId), { pub: ref.id });
+  return ref.id;
+}
+async function unpublish(pubId){
+  try{ await deleteDoc(doc(db,"pubphotos",pubId)); }catch(_){}
+  await deleteDoc(doc(db,"pubspots",pubId));
+  const s = spots.find(x=>x.pub===pubId);
+  if(s){ try{ await updateDoc(doc(db,"groups",gid,"spots",s.id), { pub: "" }); }catch(_){} }
+}
+async function loadPhotoInto(path, imgSel){
+  try{ const p = await getDoc(doc(db, ...path)); const el = $(imgSel); if(el && p.exists()){ el.src = p.data().data; } }catch(_){}
+  const el = $(imgSel); if(el) el.style.filter = "";
+}
+// 個人の記録の詳細
+async function openMyDetail(id){
+  const s = mySpots.find(x=>x.id===id); if(!s) return;
+  const g = genreOf(s);
+  openSheet(`${s.thumb ? `<img class="photo" id="mdPhoto" src="${esc(s.thumb)}" alt="" style="filter:blur(6px)">` : ""}
+    <div class="scopetag">👤 個人(自分だけ)</div>
+    <h2 style="margin-top:6px">${g.emoji} ${esc(s.name)}</h2>
+    <div class="meta"><span class="stars" style="font-size:19px">${starStr(s.rating)}</span> また行きたい度<br>${esc(g.label)} ・ ${esc(s.visited||"日付なし")}</div>
+    ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}
+    <a class="gm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.lat+","+s.lng)}" target="_blank" rel="noopener">🗺️ Googleマップで開く</a>
+    <div class="row"><button class="btn s" id="mdEdit">✏️ 編集</button><button class="btn d" id="mdDel">🗑️ 削除</button><button class="btn s" id="mdClose">閉じる</button></div>`);
+  $("#mdClose").onclick = closeSheet;
+  $("#mdEdit").onclick = ()=>openForm(s, { lat:s.lat, lng:s.lng });
+  $("#mdDel").onclick = ()=>{
+    openSheet(`<h2>「${esc(s.name)}」を削除しますか？</h2><p class="hint">写真も一緒に消えます。元に戻せません。</p>
+      <div class="row"><button class="btn s" id="cNo">やめる</button><button class="btn d" id="cYes">削除する</button></div>`);
+    $("#cNo").onclick = ()=>openMyDetail(id);
+    $("#cYes").onclick = async ()=>{ try{ if(s.hasPhoto) await deleteDoc(doc(db,"users",me.uid,"myphotos",id)); await deleteDoc(doc(db,"users",me.uid,"myspots",id)); closeSheet(); toast("削除しました"); }catch(e){ toast(errMsg(e)); } };
+  };
+  if(s.hasPhoto) loadPhotoInto(["users",me.uid,"myphotos",id], "#mdPhoto"); else { const el = $("#mdPhoto"); if(el) el.style.filter = ""; }
+}
+// パブリックの記録の詳細(投稿者の名前は出さない)
+async function openPubDetail(id){
+  const s = pubSpots.find(x=>x.id===id); if(!s) return;
+  const g = genreOf(s), mine = me && s.uid===me.uid;
+  openSheet(`${s.thumb ? `<img class="photo" id="pdPhoto" src="${esc(s.thumb)}" alt="" style="filter:blur(6px)">` : ""}
+    <div class="scopetag">🌏 パブリック${mine ? "(あなたが公開)" : ""}</div>
+    <h2 style="margin-top:6px">${g.emoji} ${esc(s.name)}</h2>
+    <div class="meta"><span class="stars" style="font-size:19px">${starStr(s.rating)}</span> また行きたい度<br>${esc(g.label)}</div>
+    ${s.note ? `<div class="note">${esc(s.note)}</div>` : ""}
+    <a class="gm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.lat+","+s.lng)}" target="_blank" rel="noopener">🗺️ Googleマップで開く</a>
+    <div class="row">${mine ? `<button class="btn d" id="pdStop">公開をやめる</button>` : `<button class="btn s" id="pdReport">🚩 通報</button>`}<button class="btn s" id="pdClose">閉じる</button></div>`);
+  $("#pdClose").onclick = closeSheet;
+  if(mine) $("#pdStop").onclick = async ()=>{
+    if(!confirm(`「${s.name}」のパブリック公開をやめますか？(グループの記録は残ります)`)) return;
+    try{ await unpublish(id); closeSheet(); toast("公開をやめました"); }catch(e){ toast(errMsg(e)); }
+  };
+  else $("#pdReport").onclick = async ()=>{
+    if(!confirm("この記録を通報しますか？\nあなたの地図からはすぐに見えなくなります。")) return;
+    try{ await setDoc(doc(db,"pubreports", id + "_" + me.uid), { uid: me.uid, spot: id, at: Date.now() }); closeSheet(); toast("通報しました。ありがとう"); }catch(e){ toast(errMsg(e)); }
+  };
+  if(s.hasPhoto) loadPhotoInto(["pubphotos",id], "#pdPhoto"); else { const el = $("#pdPhoto"); if(el) el.style.filter = ""; }
+}
+
 // ---------- 記録フォーム ----------
 function openForm(s, pos, st){
   const edit = !!s;
   st = st || {};
-  const f = { genre:st.genre||s?.genre||"meal", rating:st.rating||s?.rating||3, pos, file:null };
+  const f = { genre:st.genre||s?.genre||"meal", rating:st.rating||s?.rating||3, pos, file:null,
+    scope: st.scope || (s ? (s.scope==="me" ? "me" : (s.pub ? "pub" : "group")) : "group") };
+  const scopeLock = edit && s.scope==="me";   // 個人の記録は個人のまま編集
   openSheet(`<h2>${edit?"✏️ 記録を編集":"📍 行ったお店を記録"}</h2>
+    <label class="f">公開範囲</label>
+    ${scopeLock ? `<div class="hint">👤 個人(自分だけが見られる)</div>` : `<div class="seg3" id="fScope">${edit ? "" : `<button type="button" data-v="me">👤 個人</button>`}<button type="button" data-v="group">👥 グループ</button><button type="button" data-v="pub">🌏 パブリック</button></div><div class="hint" id="fScopeHint"></div>`}
     <label class="f">お店の名前 *</label>
     <input type="text" id="fName" maxlength="60" placeholder="例：〇〇ラーメン" value="${esc(s?.name||"")}">
     <label class="f">ジャンル</label>
@@ -1805,9 +1972,12 @@ function openForm(s, pos, st){
   // 位置を選び直したあとに入力内容を戻す
   if(st.name!==undefined){ $("#fName").value=st.name; $("#fDate").value=st.visited; $("#fNote").value=st.note; }
   bindGenreChips("fGenre", k=>{ f.genre=k; });
+  const SCOPE_HINT = { me:"自分だけが見られます。グループのメンバーにも見えません。", group:"今のグループ「"+gname+"」のメンバーが見られます。", pub:"グループのメンバーに加えて、AshiArtを使う全員が見られます(名前は出ません)。保存のあとに確認画面が出ます。" };
+  const markScope = ()=>{ const b=$("#fScope"); if(!b) return; [...b.children].forEach(x=>x.classList.toggle("on", x.dataset.v===f.scope)); $("#fScopeHint").textContent = SCOPE_HINT[f.scope]; };
+  if($("#fScope")){ markScope(); $("#fScope").onclick = e=>{ const b=e.target.closest("button"); if(!b) return; f.scope=b.dataset.v; markScope(); }; }
   $("#fRate").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; f.rating=+b.dataset.n; [...$("#fRate").children].forEach(x=>x.classList.toggle("on",+x.dataset.n<=f.rating)); };
   $("#fRepick").onclick=()=>{
-    const keep = { name:$("#fName").value, visited:$("#fDate").value, note:$("#fNote").value, genre:f.genre, rating:f.rating, file:f.file };
+    const keep = { name:$("#fName").value, visited:$("#fDate").value, note:$("#fNote").value, genre:f.genre, rating:f.rating, file:f.file, scope:f.scope };
     const oldPos = f.pos;
     startPick(p=>openForm(s, p||oldPos, keep), f.pos);
   };
@@ -1828,7 +1998,7 @@ function openForm(s, pos, st){
   };
   $("#fPhoto").addEventListener("change", e=>{ const file=e.target.files&&e.target.files[0]; if(file) attachFile(file); });
   if(st.file) attachFile(st.file);
-  $("#fCancel").onclick=()=> edit ? openDetail(s.id) : closeSheet();
+  $("#fCancel").onclick=()=> edit ? openSpot(s) : closeSheet();
   $("#fSave").onclick=async()=>{
     const name=$("#fName").value.trim();
     if(!name){ toast("お店の名前を入れてね"); $("#fName").focus(); return; }
@@ -1836,19 +2006,53 @@ function openForm(s, pos, st){
     try{
       let photos=null;
       if(f.file){ try{ photos = await makePhotos(f.file); }catch(_){ toast("この写真は読み込めませんでした(JPEGで試してね)"); btn.disabled=false; btn.textContent=edit?"更新する":"保存する"; return; } }
-      const body = { name, genre:f.genre, rating:f.rating, visited:$("#fDate").value||"", note:$("#fNote").value.trim(),
+      const body = { name, genre:f.genre, gi:genreSnap(f.genre), rating:f.rating, visited:$("#fDate").value||"", note:$("#fNote").value.trim(),
         lat:f.pos.lat, lng:f.pos.lng, updatedAt:Date.now() };
       if(photos){ body.thumb=photos.thumb; body.hasPhoto=true; }
+      if(f.scope==="me"){
+        // 👤 個人:自分だけの場所に保存
+        if(edit){
+          await updateDoc(doc(db,"users",me.uid,"myspots",s.id), body);
+          if(photos) await setDoc(doc(db,"users",me.uid,"myphotos",s.id), { data:photos.full });
+          closeSheet(); toast("更新しました");
+        } else {
+          body.createdBy=me.uid; body.createdAt=Date.now();
+          if(!photos){ body.thumb=""; body.hasPhoto=false; }
+          const ref = await addDoc(collection(db,"users",me.uid,"myspots"), body);
+          if(photos) await setDoc(doc(db,"users",me.uid,"myphotos",ref.id), { data:photos.full });
+          closeSheet(); toast("👤 自分だけの記録に残しました");
+        }
+        return;
+      }
+      if(!gid){ toast("グループに入ってから記録してね"); btn.disabled=false; btn.textContent=edit?"更新する":"保存する"; return; }
+      let spotId, full = photos ? photos.full : null, merged;
       if(s && s.id){
         await updateDoc(doc(db,"groups",gid,"spots",s.id), body);
         if(photos) await setDoc(doc(db,"groups",gid,"photos",s.id), { data:photos.full });
-        closeSheet(); toast("更新しました");
+        spotId = s.id; merged = { ...s, ...body };
       } else {
         body.createdBy=me.uid; body.createdAt=Date.now();
         if(!photos){ body.thumb=""; body.hasPhoto=false; }
         const ref = await addDoc(collection(db,"groups",gid,"spots"), body);
         if(photos) await setDoc(doc(db,"groups",gid,"photos",ref.id), { data:photos.full });
-        closeSheet(); toast("記録しました🎉");
+        spotId = ref.id; merged = body;
+      }
+      // 🌏 パブリック:確認してから公開。すでに公開中なら中身を合わせる。外したら公開をやめる
+      const pubNow = edit && s.pub;
+      if(f.scope==="pub" && !pubNow){
+        if(!full && merged.hasPhoto){ try{ const p = await getDoc(doc(db,"groups",gid,"photos",spotId)); if(p.exists()) full = p.data().data; }catch(_){} }
+        const pid = await publishFromGroup(spotId, merged, full);
+        closeSheet(); toast(pid ? "🌏 パブリックにも公開しました" : (edit ? "更新しました(公開はしていません)" : "グループに記録しました(公開はしていません)"));
+      } else if(f.scope==="pub" && pubNow){
+        const pb = pubBody(merged); delete pb.at;
+        await updateDoc(doc(db,"pubspots",s.pub), pb);
+        if(photos) await setDoc(doc(db,"pubphotos",s.pub), { data:photos.full });
+        closeSheet(); toast("更新しました(パブリックにも反映)");
+      } else if(f.scope==="group" && pubNow){
+        await unpublish(s.pub);
+        closeSheet(); toast("更新しました(パブリック公開はやめました)");
+      } else {
+        closeSheet(); toast(edit ? "更新しました" : "記録しました🎉");
       }
     }catch(e){ toast(errMsg(e)); btn.disabled=false; btn.textContent=edit?"更新する":"保存する"; }
   };
@@ -1997,9 +2201,10 @@ function refreshRealSheet(){
 }
 function bindSwap(root){ root.querySelectorAll(".rl-img").forEach(box=>box.addEventListener("click", ()=>{ if(box.classList.contains("blur")) return; const b=box.querySelector(".bk"), f=box.querySelector(".fr"); if(b&&f){ const t=b.src; b.src=f.src; f.src=t; } })); }
 
-let realTab = "today";
+let realTab = "today", histMode = "real";
 // 「これまで」:メモリーズ風。月ごとに4列、写真の上に日付(自分の写真だけ)
 function renderRealHistory(){
+  if(histMode==="meet") return renderMeetHistory();
   const all = Object.values(reals).filter(r=>me && r.uid===me.uid).sort((a,b)=>a.at-b.at);
   const months = {}; all.forEach(r=>{ const m=r.date.slice(0,7); (months[m] = months[m] || []).push(r); });
   const keys = Object.keys(months).sort();
@@ -2010,8 +2215,28 @@ function renderRealHistory(){
     : `<p class="rh-note" style="margin-top:40px">まだ自分の投稿がありません。<br>足あとタイムで撮ると、ここにたまっていきます。</p>`;
   $("#rhBody").querySelectorAll(".rh-cell").forEach(el=>el.onclick = ()=>openReal(el.dataset.id, true));
 }
+// 合流ショットの一覧(自分が入っているものだけ。月ごとに4列)
+function renderMeetHistory(){
+  const all = Object.values(meets).filter(M=>me && (M.uid===me.uid || (M.with||[]).includes(me.uid))).sort((a,b)=>a.at-b.at);
+  const months = {}; all.forEach(M=>{ const m = jstDate(M.at).slice(0,7); (months[m] = months[m] || []).push(M); });
+  const keys = Object.keys(months).sort();
+  const today = jstDate();
+  $("#rhBody").innerHTML = keys.length ? keys.map(m=>`<div class="rh-month">${+m.slice(0,4)}年${+m.slice(5,7)}月</div>
+    <div class="rh-grid">${months[m].map(M=>{ const d = jstDate(M.at); return `<div class="rh-cell" data-id="${esc(M.id)}">${M.thumb?`<img src="${esc(M.thumb)}" alt="" loading="lazy">`:""}<div class="d">${d===today?"今日":+d.slice(8,10)}</div><div class="lt">👥${1+(M.with||[]).length}</div></div>`; }).join("")}</div>`).join("")
+    + `<p class="rh-note">合流ショット ${all.length}件</p>`
+    : `<p class="rh-note" style="margin-top:40px">まだ合流ショットがありません。<br>友達と一緒にいるときに撮ると、ここにたまっていきます。</p>`;
+  $("#rhBody").querySelectorAll(".rh-cell").forEach(el=>el.onclick = ()=>openMeet(el.dataset.id, true));
+}
+function openMeetHistory(){
+  closeSheet(); realTab = "history"; histMode = "meet";
+  $("#rhist .rh-top b").textContent = "👥 合流ショット";
+  renderRealHistory();
+  $("#rhist").classList.add("show");
+  const b = $("#rhBody"); b.scrollTop = b.scrollHeight;
+}
 function openRealHistory(){
-  closeSheet(); realTab = "history";
+  closeSheet(); realTab = "history"; histMode = "real";
+  $("#rhist .rh-top b").textContent = "👣 自分の足あとタイム写真";
   renderRealHistory();
   $("#rhist").classList.add("show");
   const b = $("#rhBody"); b.scrollTop = b.scrollHeight;
@@ -2028,11 +2253,12 @@ async function openRealFeed(){
     + `<p class="hint">🎨 21時に、今日の足あとアートが完成します</p>`;
   realTab = "today";
   openSheet(`<h2>👣 足あとタイム</h2>
-    <div class="rtabs"><button class="on">今日</button><button id="tArt">アート</button><button id="tHist">自分の写真</button></div>${head}
+    <div class="rtabs"><button class="on">今日</button><button id="tArt">アート</button><button id="tHist">自分の写真</button><button id="tMeet">合流</button></div>${head}
     <div id="fList">${today.length ? today.map(r=>realCardHTML(r, realHidden(r) ? null : (realImgCache[gid+"/"+r.id]||null))).join("") : `<p class="hint">まだ誰も投稿していません</p>`}</div>
     <div class="row"><button class="btn s" id="fClose">閉じる</button></div>`);
   $("#fClose").onclick = closeSheet;
   $("#tHist").onclick = openRealHistory;
+  $("#tMeet").onclick = openMeetHistory;
   $("#tArt").onclick = ()=>openArt();
   if($("#fArt")) $("#fArt").onclick = ()=>openArt(jstDate());
   if($("#fShoot")) $("#fShoot").onclick = openRealCapture;
@@ -2347,7 +2573,7 @@ $("#bSettings").onclick = ()=>{
     <div class="hint" id="pushStat">${pushStatusText()}</div>
     ${isIOS && !isStandalone() ? "" : `<div class="row" style="margin-top:8px"><button class="btn s" id="sPush">通知をオンにする</button></div>`}
     <label class="f">🏷️ グループのジャンル</label>
-    <div id="sGenres">${customGenres.length ? customGenres.map(g=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="flex:1">${esc(g.emoji)} ${esc(g.label)}</span>${g.createdBy===me.uid?`<button type="button" class="btn s" data-del="${esc(g.k)}" style="padding:6px 10px">削除</button>`:""}</div>`).join("") : `<div class="hint">まだありません。記録するときの「＋ 新しいジャンル」から追加できます。</div>`}</div>
+    <div id="sGenres">${customGenres.length ? customGenres.map(g=>`<div style="margin-top:8px"><div style="display:flex;align-items:center;gap:8px"><i class="cdot" style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${g.color}"></i><span style="flex:1">${esc(g.emoji)} ${esc(g.label)}</span>${g.createdBy===me.uid?`<button type="button" class="btn s" data-del="${esc(g.k)}" style="padding:6px 10px">削除</button>`:""}</div>${g.createdBy===me.uid?`<div class="swatches" data-gk="${esc(g.k)}">${GENRE_COLORS.map(c=>`<button type="button" data-c="${c}" class="${c===g.color?"on":""}" style="background:${c}" aria-label="色"></button>`).join("")}</div>`:""}</div>`).join("") : `<div class="hint">まだありません。記録するときの「＋ 新しいジャンル」から追加できます。</div>`}</div>
     <label class="f">👣 歩いた道を足あとに残す</label>
     <div class="tabs2" id="trailSeg" style="margin-top:0"><button data-v="on">残す</button><button data-v="off">残さない</button></div>
     <div class="hint">アプリを開いている間に歩いた場所(約50mごと)を、参加しているグループの「足あとモード」に色として残します。</div>
@@ -2370,6 +2596,8 @@ $("#bSettings").onclick = ()=>{
   $("#sOut").onclick=async ()=>{ closeSheet(); await clearMyLocs(); LS.del("omoide.gid"); LS.del("omoide.icon"); LS.del("omoide.share"); LS.del("omoide.profile"); signOut(auth); };
 
   $("#sGenres").onclick = async e=>{
+    const sw = e.target.closest(".swatches button[data-c]");
+    if(sw){ const gk = sw.parentElement.dataset.gk; try{ await updateDoc(doc(db,"groups",gid,"genres",gk.slice(2)), { color: sw.dataset.c }); [...sw.parentElement.children].forEach(x=>x.classList.toggle("on", x===sw)); const dot = sw.parentElement.parentElement.querySelector(".cdot"); if(dot) dot.style.background = sw.dataset.c; toast("色を変えました"); }catch(err){ toast(errMsg(err)); } return; }
     const b = e.target.closest("button[data-del]"); if(!b) return;
     const g = G[b.dataset.del]; if(!g || !confirm(`ジャンル「${g.label}」を削除しますか？\nこのジャンルの記録は「その他」として表示されます。`)) return;
     try{ await deleteDoc(doc(db,"groups",gid,"genres",g.k.slice(2))); b.parentElement.remove(); toast("削除しました"); }catch(err){ toast(errMsg(err)); }
