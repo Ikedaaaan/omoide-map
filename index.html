@@ -1842,7 +1842,8 @@ async function openPubDetail(id){
 const BLD_MIN_ZOOM = 15, BLD_NEAR_M = 20;
 let bldGroups = {}, bldTimer = null, lastPts = [];
 function bldLayerIds(){ try{ return map.getStyle().layers.filter(l=>l["source-layer"]==="building").map(l=>l.id); }catch(_){ return []; } }
-function ringsOf(g){ return !g ? [] : g.type==="Polygon" ? [g.coordinates[0]] : g.type==="MultiPolygon" ? g.coordinates.map(p=>p[0]) : []; }
+// 建物データは何軒分もまとめて1つ(マルチポリゴン)になっていることがあるので、1軒ずつに分けて扱う
+function partsOf(g){ return !g ? [] : g.type==="Polygon" ? [g.coordinates] : g.type==="MultiPolygon" ? g.coordinates : []; }
 function inRing(pt, ring){
   let c = false;
   for(let i=0, j=ring.length-1; i<ring.length; j=i++){
@@ -1867,12 +1868,12 @@ function findBuilding(s, ids){
   let feats = [];
   try{ feats = map.queryRenderedFeatures([[p.x-r, p.y-r], [p.x+r, p.y+r]], { layers: ids }); }catch(_){ return null; }
   const pt = [s.lng, s.lat]; let best = null, bd = BLD_NEAR_M;
-  for(const f of feats) for(const ring of ringsOf(f.geometry)){
-    if(ring.length < 4) continue;
-    if(inRing(pt, ring)) return f;
-    const d = ringDistM(pt, ring); if(d < bd){ bd = d; best = f; }
+  for(const f of feats) for(const part of partsOf(f.geometry)){
+    const ring = part[0]; if(!ring || ring.length < 4) continue;
+    if(inRing(pt, ring)) return part;
+    const d = ringDistM(pt, ring); if(d < bd){ bd = d; best = part; }
   }
-  return best;
+  return best;   // 1軒分の形(ポリゴンの座標)
 }
 function ensureBldLayers(){
   if(!mapReady || map.getSource("spotbld")) return !!(mapReady && map.getSource("spotbld"));
@@ -1904,10 +1905,10 @@ function placeSpots(pts){
   clearMarkers(); bldGroups = {};
   const ids = (mapReady && map.getZoom() >= BLD_MIN_ZOOM) ? bldLayerIds() : [];
   for(const s of pts){
-    const f = ids.length ? findBuilding(s, ids) : null;
-    if(f){
-      const key = String(f.id ?? JSON.stringify((ringsOf(f.geometry)[0] || [])[0]));
-      (bldGroups[key] = bldGroups[key] || { key, geom: f.geometry, spots: [] }).spots.push(s);
+    const part = ids.length ? findBuilding(s, ids) : null;
+    if(part){
+      const r0 = part[0], key = r0.length + ":" + r0[0].map(v=>v.toFixed(6)).join(",");
+      (bldGroups[key] = bldGroups[key] || { key, geom: { type:"Polygon", coordinates: part }, spots: [] }).spots.push(s);
       continue;
     }
     markerObjs.push(new maplibregl.Marker({ element: markerEl(s), anchor:"top-left", offset:[-17,-17] }).setLngLat([s.lng, s.lat]).addTo(map));
