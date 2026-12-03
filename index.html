@@ -1878,7 +1878,10 @@ function findBuilding(s, ids){
 function ensureBldLayers(){
   if(!mapReady) return false;
   if(map.getSource("spotbld")) return true;
-  const layers = map.getStyle().layers, firstSym = (layers.find(l=>l.type==="symbol") || {}).id;
+  // 建物(立体表示も含む)より上、文字ラベルより下に重ねる
+  const layers = map.getStyle().layers;
+  const lastB = layers.reduce((m,l,i)=>l["source-layer"]==="building" ? i : m, -1);
+  const firstSym = (layers.find((l,i)=>i > lastB && l.type==="symbol") || {}).id;
   const font = ((layers.find(l=>l.type==="symbol" && l.layout && l.layout["text-font"]) || {}).layout || {})["text-font"] || ["Noto Sans Regular"];
   const label = { "text-color":"#2b211c", "text-halo-color":"#ffffff", "text-halo-width":2 };
   map.addSource("spotbld", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
