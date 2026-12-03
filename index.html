@@ -1887,18 +1887,18 @@ function ensureBldLayers(){
   map.addSource("spotbld", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
   map.addSource("spotpt", { type:"geojson", data:{ type:"FeatureCollection", features:[] } });
   // 建物の形(近づいたとき)
-  map.addLayer({ id:"spotbld-fill", type:"fill", source:"spotbld", minzoom: BLD_MIN_ZOOM - 0.5, paint:{ "fill-color":["get","color"], "fill-opacity":0.82 } }, firstSym);
-  map.addLayer({ id:"spotbld-line", type:"line", source:"spotbld", minzoom: BLD_MIN_ZOOM - 0.5, layout:{ "line-join":"round" }, paint:{ "line-color":["get","color"], "line-width":2.5 } }, firstSym);
-  // 色の点(引いたとき=すべて、近づいたとき=建物が見つからない記録だけ)
-  map.addLayer({ id:"spotdot-far", type:"circle", source:"spotpt", maxzoom: BLD_MIN_ZOOM - 0.5,
-    paint:{ "circle-color":["get","color"], "circle-opacity":0.9, "circle-radius":["interpolate",["linear"],["zoom"], 5,4, 10,6, 14,9], "circle-stroke-color":["get","color"], "circle-stroke-width":2, "circle-stroke-opacity":0.35 } }, firstSym);
-  map.addLayer({ id:"spotdot-near", type:"circle", source:"spotpt", minzoom: BLD_MIN_ZOOM - 0.5, filter:["!", ["get","bld"]],
-    paint:{ "circle-color":["get","color"], "circle-opacity":0.9, "circle-radius":["interpolate",["linear"],["zoom"], 15,10, 19,22], "circle-stroke-color":["get","color"], "circle-stroke-width":3, "circle-stroke-opacity":0.35 } }, firstSym);
+  // 建物の形はどの拡大率でも同じように塗る(引いたときは縁を太めにして小さくても見えるように)
+  map.addLayer({ id:"spotbld-fill", type:"fill", source:"spotbld", paint:{ "fill-color":["get","color"], "fill-opacity":0.82 } }, firstSym);
+  map.addLayer({ id:"spotbld-line", type:"line", source:"spotbld", layout:{ "line-join":"round" },
+    paint:{ "line-color":["get","color"], "line-width":["interpolate",["linear"],["zoom"], 8,4, 13,3.5, 15,2.5] } }, firstSym);
+  // 建物の形がまだ分からない記録(公園など、または一度も近づいて見ていない記録)だけ色の点
+  map.addLayer({ id:"spotdot", type:"circle", source:"spotpt", filter:["!", ["get","bld"]],
+    paint:{ "circle-color":["get","color"], "circle-opacity":0.9, "circle-radius":["interpolate",["linear"],["zoom"], 5,4, 10,6, 15,10, 19,22], "circle-stroke-color":["get","color"], "circle-stroke-width":2, "circle-stroke-opacity":0.35 } }, firstSym);
   map.addLayer({ id:"spotbld-label", type:"symbol", source:"spotbld", minzoom: BLD_MIN_ZOOM - 0.5, layout:{ "text-field":["get","label"], "text-font": font, "text-size":12 }, paint: label });
   map.addLayer({ id:"spotdot-label", type:"symbol", source:"spotpt", minzoom: BLD_MIN_ZOOM - 0.5, filter:["!", ["get","bld"]], layout:{ "text-field":["get","label"], "text-font": font, "text-size":12, "text-offset":[0,1.6] }, paint: label });
   const open = keys=>{ const list = keys.map(k=>spotByKey[k]).filter(Boolean); if(list.length===1) openSpot(list[0]); else if(list.length) openBldList(list); };
   map.on("click", "spotbld-fill", e=>{ const f = e.features && e.features[0]; const g = f && bldGroups[f.properties.key]; if(g) open(g.spots.map(spotKey)); });
-  for(const id of ["spotdot-far","spotdot-near"]) map.on("click", id, e=>{ const f = e.features && e.features[0]; if(f) open([f.properties.k]); });
+  for(const id of ["spotdot"]) map.on("click", id, e=>{ const f = e.features && e.features[0]; if(f) open([f.properties.k]); });
   return true;
 }
 // 同じ建物に記録が複数あるときは一覧
@@ -1911,7 +1911,12 @@ function openBldList(list){
   $("#bldItems").onclick = e=>{ const b = e.target.closest(".item"); if(b) openSpot(list[+b.dataset.i]); };
 }
 const spotKey = s => (s.scope||"group") + ":" + s.id;
-let spotByKey = {}, bldCache = {};   // 一度見つけた建物の形は覚えておく(引いたときも使う)
+// 一度見つけた建物の形は端末に覚えておく(引いたときや次に開いたときも同じ形で塗る)
+let spotByKey = {}, bldCache = (()=>{ try{ return JSON.parse(LS.get("omoide.bld") || "{}"); }catch(_){ return {}; } })(), bldSaveT = null;
+function saveBldCache(){
+  clearTimeout(bldSaveT);
+  bldSaveT = setTimeout(()=>{ const ks = Object.keys(bldCache); if(ks.length > 400) ks.slice(0, ks.length-400).forEach(k=>delete bldCache[k]); LS.set("omoide.bld", JSON.stringify(bldCache)); }, 1000);
+}
 function placeSpots(pts){
   lastPts = pts;
   clearMarkers(); bldGroups = {}; spotByKey = {};
@@ -1920,7 +1925,8 @@ function placeSpots(pts){
   for(const s of pts){
     const k = spotKey(s); spotByKey[k] = s;
     let part = ids.length ? findBuilding(s, ids) : null;
-    if(part) bldCache[k] = part; else part = bldCache[k] || null;
+    if(part){ const was = JSON.stringify(bldCache[k] || null), now = JSON.stringify(part); if(was !== now){ bldCache[k] = part; saveBldCache(); } }
+    else part = bldCache[k] || null;
     const g = genreOf(s);
     pf.push({ type:"Feature", geometry:{ type:"Point", coordinates:[s.lng, s.lat] }, properties:{ k, color:g.color, bld: !!part, label:String(s.name||"").slice(0,16) } });
     if(!part) continue;
